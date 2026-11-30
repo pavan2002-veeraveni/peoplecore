@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
@@ -44,6 +45,9 @@ const uploadMetaSchema = z.object({
 });
 
 function resolvePrivateStorageRoot(): string {
+  if (process.env.VERCEL && !env.DOCUMENT_STORAGE_PATH.startsWith('/tmp')) {
+    return path.join(os.tmpdir(), 'peoplecore-documents');
+  }
   return path.resolve(process.cwd(), env.DOCUMENT_STORAGE_PATH);
 }
 

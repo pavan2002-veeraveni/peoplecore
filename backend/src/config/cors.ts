@@ -6,13 +6,23 @@ const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
+if (process.env.VERCEL_URL) {
+  allowedOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+  allowedOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+}
+
 export const corsOptions: CorsOptions = {
   origin(origin, callback) {
     if (!origin) {
       callback(null, true);
       return;
     }
-    if (allowedOrigins.includes(origin)) {
+    if (
+      allowedOrigins.includes(origin) ||
+      (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin))
+    ) {
       callback(null, true);
       return;
     }

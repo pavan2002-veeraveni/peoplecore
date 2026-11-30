@@ -214,7 +214,7 @@ class WorkforceAnalyticsService:
 
     def _get_engine(self) -> Engine:
         if self._engine is None:
-            db_url = settings.analytics_database_url
+            db_url = settings.effective_database_url
             if db_url.startswith("postgresql://"):
                 db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
             self._engine = create_engine(

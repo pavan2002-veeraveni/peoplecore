@@ -40,13 +40,10 @@ export async function seedDatabase(targetPrisma: PrismaClient = prisma) {
   });
 
   // 2. Permissions & Roles
-  for (const perm of ALL_PERMISSIONS) {
-    await targetPrisma.permission.upsert({
-      where: { code: perm.code },
-      update: { module: perm.module, description: perm.description },
-      create: perm,
-    });
-  }
+  await targetPrisma.permission.createMany({
+    data: [...ALL_PERMISSIONS],
+    skipDuplicates: true,
+  });
   const allPerms = await targetPrisma.permission.findMany();
   const permByCode = new Map(allPerms.map((p) => [p.code, p.id]));
 
@@ -68,13 +65,15 @@ export async function seedDatabase(targetPrisma: PrismaClient = prisma) {
     roleMap.set(roleName, role.id);
 
     await targetPrisma.rolePermission.deleteMany({ where: { roleId: role.id } });
-    for (const permCode of ROLE_PERMISSION_MAP[roleName]) {
-      const permId = permByCode.get(permCode);
-      if (permId) {
-        await targetPrisma.rolePermission.create({
-          data: { roleId: role.id, permissionId: permId },
-        });
-      }
+    const rolePermRows = ROLE_PERMISSION_MAP[roleName]
+      .map((permCode) => permByCode.get(permCode))
+      .filter((id): id is string => Boolean(id))
+      .map((permissionId) => ({ roleId: role.id, permissionId }));
+    if (rolePermRows.length > 0) {
+      await targetPrisma.rolePermission.createMany({
+        data: rolePermRows,
+        skipDuplicates: true,
+      });
     }
   }
 
@@ -528,24 +527,15 @@ export async function seedDatabase(targetPrisma: PrismaClient = prisma) {
       },
     });
 
-    for (const empId of empByCode.values()) {
-      await targetPrisma.leaveBalance.upsert({
-        where: {
-          employeeId_leaveTypeId_year: {
-            employeeId: empId,
-            leaveTypeId: createdLt.id,
-            year: 2026,
-          },
-        },
-        update: {},
-        create: {
-          employeeId: empId,
-          leaveTypeId: createdLt.id,
-          year: 2026,
-          allocatedDays: new Prisma.Decimal(lt.annual.toFixed(2)),
-        },
-      });
-    }
+    await targetPrisma.leaveBalance.createMany({
+      data: Array.from(empByCode.values()).map((empId) => ({
+        employeeId: empId,
+        leaveTypeId: createdLt.id,
+        year: 2026,
+        allocatedDays: new Prisma.Decimal(lt.annual.toFixed(2)),
+      })),
+      skipDuplicates: true,
+    });
   }
 
   // 8. Sample Attendance & Pending Leave Request for Manager Demo

@@ -28,8 +28,16 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
-  PAYROLL_ENGINE_URL: z.string().url().default('http://127.0.0.1:8001'),
-  ANALYTICS_SERVICE_URL: z.string().url().default('http://127.0.0.1:8002'),
+  PAYROLL_ENGINE_URL: z
+    .string()
+    .url()
+    .default('http://127.0.0.1:8001')
+    .transform((u) => u.replace(/\/+$/, '')),
+  ANALYTICS_SERVICE_URL: z
+    .string()
+    .url()
+    .default('http://127.0.0.1:8002')
+    .transform((u) => u.replace(/\/+$/, '')),
   INTERNAL_SERVICE_SECRET: z.string().min(16),
   DOCUMENT_STORAGE_DRIVER: z.enum(['local', 's3_mock']).default('local'),
   DOCUMENT_STORAGE_PATH: z.string().default('../.local/storage/documents'),
