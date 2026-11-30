@@ -638,7 +638,7 @@ function ManagerDashboardView({
     onSuccess: (_, vars) => {
       toast({
         title: vars.decision === 'APPROVE' ? 'Leave Approved' : 'Leave Rejected',
-        variant: vars.decision === 'APPROVE' ? 'default' : 'destructive',
+        variant: vars.decision === 'APPROVE' ? 'success' : 'default',
       });
       void qc.invalidateQueries({ queryKey: ['dashboard-metrics'] });
     },
@@ -646,7 +646,7 @@ function ManagerDashboardView({
       toast({
         title: 'Action Failed',
         description: err.message ?? 'Failed to update leave request status',
-        variant: 'destructive',
+        variant: 'error',
       });
     },
   });
