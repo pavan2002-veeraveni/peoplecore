@@ -115,9 +115,140 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
-  const visibleNav = NAV_ITEMS.filter(
-    (item) => !item.permissions || hasPermission(...item.permissions)
-  );
+  const visibleNav = React.useMemo(() => {
+    if (!user) return [];
+    const roles = user.roles || [];
+    const isAdmin = roles.includes('ADMINISTRATOR');
+    const isHr = roles.includes('HR_OFFICER');
+    const isPayroll = roles.includes('PAYROLL_SPECIALIST');
+    const isManager = roles.includes('MANAGER');
+    const isPureEmployee = !isAdmin && !isHr && !isPayroll && !isManager;
+
+    const items: Array<{
+      href: string;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+    }> = [];
+
+    // 1. Dashboard
+    items.push({
+      href: '/dashboard',
+      label: isPureEmployee ? 'My Dashboard' : isManager ? 'Team Dashboard' : 'Dashboard',
+      icon: LayoutDashboard,
+    });
+
+    // 2. Administration (Admin only)
+    if (isAdmin) {
+      items.push({
+        href: '/admin',
+        label: 'Administration',
+        icon: ShieldCheck,
+      });
+    }
+
+    // 3. Employees / My Team (Manager, HR, Admin, Payroll)
+    if (isAdmin || isHr) {
+      items.push({
+        href: '/employees',
+        label: 'Employees',
+        icon: Users,
+      });
+    } else if (isManager) {
+      items.push({
+        href: '/employees',
+        label: 'My Team',
+        icon: Users,
+      });
+    } else if (isPayroll) {
+      items.push({
+        href: '/employees',
+        label: 'Compensation',
+        icon: Users,
+      });
+    }
+
+    // 4. Organization (Admin, HR, Manager)
+    if (isAdmin || isHr || isManager) {
+      items.push({
+        href: '/organization',
+        label: 'Organization',
+        icon: Building2,
+      });
+    }
+
+    // 5. Onboarding (Admin, HR)
+    if (isAdmin || isHr) {
+      items.push({
+        href: '/onboarding',
+        label: 'Onboarding',
+        icon: CheckSquare,
+      });
+    }
+
+    // 6. Attendance
+    items.push({
+      href: '/attendance',
+      label: isPureEmployee ? 'My Attendance' : isManager ? 'Team Attendance' : 'Attendance',
+      icon: Clock,
+    });
+
+    // 7. Shifts & Holidays (Admin, HR, Manager)
+    if (isAdmin || isHr || isManager) {
+      items.push({
+        href: '/shifts',
+        label: 'Shifts & Holidays',
+        icon: CalendarClock,
+      });
+    }
+
+    // 8. Leave
+    items.push({
+      href: '/leave',
+      label: isPureEmployee ? 'My Leave' : isManager ? 'Leave Approvals' : 'Leave',
+      icon: CalendarDays,
+    });
+
+    // 9. Payroll (Payroll, Admin)
+    if (isPayroll || isAdmin) {
+      items.push({
+        href: '/payroll',
+        label: 'Payroll',
+        icon: DollarSign,
+      });
+    }
+
+    // 10. Payslips (Employee, Payroll, HR, Admin)
+    items.push({
+      href: '/payslips',
+      label: isPureEmployee ? 'My Payslips' : 'Payslips',
+      icon: FileText,
+    });
+
+    // 11. Performance
+    items.push({
+      href: '/performance',
+      label: isPureEmployee ? 'My Goals' : isManager ? 'Team Reviews' : 'Performance',
+      icon: Award,
+    });
+
+    // 12. Documents
+    items.push({
+      href: '/documents',
+      label: isPureEmployee ? 'My Documents' : 'Documents',
+      icon: FolderLock,
+    });
+
+    // 13. Analytics (Manager, HR, Payroll, Admin)
+    if (isManager || isHr || isPayroll || isAdmin) {
+      items.push({
+        href: '/analytics',
+        label: isManager ? 'Team Analytics' : isPayroll ? 'Payroll Analytics' : 'Analytics',
+        icon: BarChart3,
+      });
+    }
+
+    return items;
+  }, [user]);
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-slate-950 text-slate-100">
