@@ -1,0 +1,17 @@
+groups:
+  - name: peoplecore-alerts
+    rules:
+      - alert: PeopleCoreServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PeopleCore service {{ $labels.job }} is unreachable"
+      - alert: PeopleCorePayrollDeadLetter
+        expr: peoplecore_dead_letter_jobs_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead-letter background jobs require operator review"

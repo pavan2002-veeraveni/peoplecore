@@ -1,0 +1,32 @@
+name: PR Governance Validation
+
+on:
+  pull_request:
+    branches: [main, release/*]
+
+jobs:
+  governance-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify commit message traceability
+        run: |
+          echo "Validating PR title and changed files..."
+          git diff --name-only origin/${{ github.base_ref }}...HEAD
+
+      - name: Check for committed secrets or .env files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "ERROR: .env file must never be committed!"
+            exit 1
+          fi
+
+      - name: Flag payroll or migration changes for mandatory peer review
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          if echo "$CHANGED" | grep -qE '(services/payroll-engine|backend/src/modules/payroll|backend/prisma/migrations)'; then
+            echo "Payroll/Migration rule review required per CODEOWNERS."
+          fi

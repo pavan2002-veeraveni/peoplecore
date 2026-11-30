@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: peoplecore-backend
+    metrics_path: /api/v1/ready
+    static_configs:
+      - targets: ['backend:4000']
+  - job_name: peoplecore-payroll-engine
+    metrics_path: /health
+    static_configs:
+      - targets: ['payroll-engine:8001']
+  - job_name: peoplecore-workforce-analytics
+    metrics_path: /health
+    static_configs:
+      - targets: ['workforce-analytics:8002']

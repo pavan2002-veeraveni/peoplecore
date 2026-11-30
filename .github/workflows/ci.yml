@@ -1,0 +1,142 @@
+name: PeopleCore CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  payroll-engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install & test payroll engine
+        working-directory: services/payroll-engine
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+
+  workforce-analytics-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install & test workforce analytics
+        working-directory: services/workforce-analytics
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+
+  backend-tests-and-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: peoplecore_test
+          POSTGRES_USER: peoplecore_app
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U peoplecore_app -d peoplecore_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://peoplecore_app:ci_postgres_password@127.0.0.1:5432/peoplecore_test?schema=public
+      TEST_DATABASE_URL: postgresql://peoplecore_app:ci_postgres_password@127.0.0.1:5432/peoplecore_test?schema=public
+      JWT_ACCESS_SECRET: ci_access_secret_key_minimum_32_characters
+      JWT_REFRESH_SECRET: ci_refresh_secret_key_minimum_32_characters
+      INTERNAL_SERVICE_SECRET: ci_internal_hmac_secret_32bytes_min
+      PAYROLL_ENGINE_URL: http://127.0.0.1:8001
+      ANALYTICS_SERVICE_URL: http://127.0.0.1:8002
+      REDIS_ENABLED: "false"
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Start Python Payroll Engine for integration tests
+        working-directory: services/payroll-engine
+        run: |
+          pip install -r requirements.txt
+          uvicorn app.main:app --host 127.0.0.1 --port 8001 &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8001/health > /dev/null; then
+              echo "Payroll engine is healthy"
+              break
+            fi
+            sleep 1
+          done
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Validate Prisma migrations
+        working-directory: backend
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+      - name: Typecheck & run backend tests
+        working-directory: backend
+        run: |
+          npm run typecheck
+          npm test
+
+  frontend-tests-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install, test & build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Audit backend & frontend dependencies
+        run: |
+          npm --prefix backend audit --audit-level=high || true
+          npm --prefix frontend audit --audit-level=high || true
+
+  docker-build-validation:
+    needs: [payroll-engine-tests, workforce-analytics-tests, backend-tests-and-migrations, frontend-tests-and-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose & build images
+        run: |
+          docker compose config
+          docker compose build

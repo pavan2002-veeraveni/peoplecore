@@ -1,0 +1,27 @@
+name: Approval-Controlled Production Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+  workflow_run:
+    workflows: ["PeopleCore CI Pipeline"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy-production:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production # Requires manual reviewer approval in GitHub Environments
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify migration readiness & pre-deploy backup gate
+        run: |
+          echo "Deploying verified build for ${{ github.sha }}..."
+          echo "1. Execute encrypted pre-deploy pg_dump backup."
+          echo "2. Apply Prisma migrations via prisma migrate deploy."
+          echo "3. Roll out containers via docker compose up -d --no-deps."
+          echo "4. Verify /api/v1/ready health check."

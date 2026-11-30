@@ -1,0 +1,170 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-peoplecore}
+      POSTGRES_USER: ${POSTGRES_USER:-peoplecore_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_postgres_password}
+    # Never publish PostgreSQL on public host interfaces; internal network access only
+    expose:
+      - "5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - peoplecore_private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-peoplecore_app} -d ${POSTGRES_DB:-peoplecore}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - peoplecore_private
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  payroll-engine:
+    build:
+      context: ./services/payroll-engine
+    restart: unless-stopped
+    environment:
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-peoplecore_internal_hmac_secret_32bytes_min}
+      REQUIRE_INTERNAL_AUTH: "true"
+    expose:
+      - "8001"
+    networks:
+      - peoplecore_private
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  workforce-analytics:
+    build:
+      context: ./services/workforce-analytics
+    restart: unless-stopped
+    environment:
+      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-peoplecore_app}:${POSTGRES_PASSWORD:-change_me_local_postgres_password}@postgres:5432/${POSTGRES_DB:-peoplecore}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-peoplecore_internal_hmac_secret_32bytes_min}
+      REQUIRE_INTERNAL_AUTH: "true"
+    expose:
+      - "8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - peoplecore_private
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://localhost}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-peoplecore_app}:${POSTGRES_PASSWORD:-change_me_local_postgres_password}@postgres:5432/${POSTGRES_DB:-peoplecore}?schema=public
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-peoplecore_dev_access_secret_key_9f8e7d6c5b4a3210}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-peoplecore_dev_refresh_secret_key_0123456789abcdef}
+      PAYROLL_ENGINE_URL: http://payroll-engine:8001
+      ANALYTICS_SERVICE_URL: http://workforce-analytics:8002
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-peoplecore_internal_hmac_secret_32bytes_min}
+      DOCUMENT_STORAGE_PATH: /app/.local/storage/documents
+    volumes:
+      - doc_storage:/app/.local/storage/documents
+    expose:
+      - "4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      payroll-engine:
+        condition: service_healthy
+      workforce-analytics:
+        condition: service_healthy
+    networks:
+      - peoplecore_private
+      - peoplecore_edge
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-peoplecore_app}:${POSTGRES_PASSWORD:-change_me_local_postgres_password}@postgres:5432/${POSTGRES_DB:-peoplecore}?schema=public
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-peoplecore_dev_access_secret_key_9f8e7d6c5b4a3210}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-peoplecore_dev_refresh_secret_key_0123456789abcdef}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-peoplecore_internal_hmac_secret_32bytes_min}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - peoplecore_private
+    command: ["node", "dist/jobs/worker-runner.js"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1
+    restart: unless-stopped
+    expose:
+      - "3000"
+    depends_on:
+      - backend
+    networks:
+      - peoplecore_edge
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - peoplecore_edge
+
+volumes:
+  pg_data:
+  redis_data:
+  doc_storage:
+
+networks:
+  peoplecore_private:
+    internal: true
+  peoplecore_edge:
+    driver: bridge

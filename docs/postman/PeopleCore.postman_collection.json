@@ -1,0 +1,107 @@
+{
+  "info": {
+    "name": "PeopleCore Enterprise HRMS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection covering Auth, Employees, Attendance, Leave, Payroll, Payslips, Performance, Documents, Analytics, and Admin."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"employee@peoplecore.local\",\n  \"password\": \"PeopleCore@2026\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Refresh Rotation",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Employees - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/employees?page=1&limit=20"
+      }
+    },
+    {
+      "name": "Attendance - Clock In",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/attendance/clock-in",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotencyKey\": \"postman-clockin-1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Leave - Apply",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/leave/requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"leaveTypeId\": \"<uuid>\",\n  \"startDate\": \"2026-12-10\",\n  \"endDate\": \"2026-12-11\",\n  \"reason\": \"Annual family trip\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Payroll - Create Idempotent Run",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/payroll/runs",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payrollPeriodId\": \"<uuid>\",\n  \"idempotencyKey\": \"run-2026-11\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Payslips - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/payslips"
+      }
+    },
+    {
+      "name": "Analytics - Workforce",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/analytics/workforce?startDate=2026-01-01&endDate=2026-12-31"
+      }
+    }
+  ]
+}

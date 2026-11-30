@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+frontend/.next/
+frontend/out/
+backend/dist/
+backend/coverage/
+frontend/coverage/
+
+# Python environments & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Local runtime storage & dev database cluster
+.local/
+storage/uploads/
+backups/*.sql
+backups/*.dump
+backups/*.enc
+backups/*.sha256
+*.log
+npm-debug.log*
+
+# Testing artifacts
+playwright-report/
+test-results/
+.auth/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.swp

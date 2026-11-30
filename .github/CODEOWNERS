@@ -1,0 +1,13 @@
+# PeopleCore Code Governance & Required Reviewers
+* @peoplecore-platform-maintainers
+
+# Critical payroll calculation logic & rounding policies
+/services/payroll-engine/ @payroll-domain-owners @security-owners
+/backend/src/modules/payroll/ @payroll-domain-owners @security-owners
+
+# Authoritative database schema & SQL migrations
+/backend/prisma/ @database-architects @security-owners
+
+# Security, RBAC, and CI/CD pipelines
+/backend/src/middleware/ @security-owners
+/.github/workflows/ @devops-owners @security-owners
